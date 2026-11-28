@@ -50,6 +50,11 @@ on:
         required: false
         type: string
         default: 'claude-opus-5-5'
+      effort:
+        description: 'Model thinking effort.'
+        required: false
+        type: string
+        default: 'medium'
     secrets:
       KNITLI_AGENT_CLIENT_ID:
         description: 'Client ID for the knitli-agent GitHub App'
@@ -312,6 +317,7 @@ jobs:
         if: steps.freshness.outputs.current == 'true' && steps.anthropic-probe.outputs.available == 'true'
         env:
           MODEL: ${{ inputs.model }}
+          EFFORT: ${{ inputs.effort }}
         run: |
           set -euo pipefail
           {
@@ -319,6 +325,7 @@ jobs:
             echo '--allowedTools "mcp__github_*,mcp__github_inline_comment__create_inline_comment,Bash(gh pr:*),Agent(Explore),WebFetch(domain:*),Bash(gh:*),Bash(* --help),Bash(* --version),ReadMcpResourceTool(*),SendMessage(*),Skill(*),ToolSearch(*),TaskList(*),TaskGet(*),TaskCreate(*),TaskStop(*),Grep(*),Glob(*),Read(*)"'
             if [ -n "${MODEL}" ]; then
               echo "--model ${MODEL}"
+              echo "--effort ${EFFORT:-medium}"
             fi
             echo 'CLAUDE_ARGS_EOF'
           } >> "$GITHUB_OUTPUT"
