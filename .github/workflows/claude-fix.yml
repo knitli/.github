@@ -76,7 +76,7 @@ jobs:
   # highest-trust persona (it opens PRs), so the gate matters most here.
   sanitize:
     name: Scan agent inputs
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.repository_owner == 'knitli' && vars.KNITLI_LINUX_RUNNER) || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
       pull-requests: read
@@ -132,7 +132,7 @@ jobs:
     timeout-minutes: 90
     # On-demand only: a comment mentioning the fix alias on an issue or a PR
     # (including a diff-line review comment).
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.repository_owner == 'knitli' && vars.KNITLI_LINUX_RUNNER) || 'ubuntu-latest' }}
     permissions:
       actions: read
       checks: read

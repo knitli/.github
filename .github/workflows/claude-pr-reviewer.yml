@@ -90,7 +90,7 @@ jobs:
   sanitize:
     if: ${{ !inputs.host_qualification }}
     name: Scan agent inputs
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.repository_owner == 'knitli' && vars.KNITLI_LINUX_RUNNER) || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
       pull-requests: read
@@ -168,7 +168,7 @@ jobs:
           contains(github.event.comment.body, inputs.review_alias)) ||
         (github.event_name == 'pull_request_review_comment' &&
           contains(github.event.comment.body, inputs.review_alias)))
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.repository_owner == 'knitli' && vars.KNITLI_LINUX_RUNNER) || 'ubuntu-latest' }}
     permissions:
       contents: read
       pull-requests: write
@@ -463,7 +463,7 @@ jobs:
     name: Retain reviewer execution evidence
     needs: [sanitize, review]
     if: ${{ always() && !inputs.host_qualification }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.repository_owner == 'knitli' && vars.KNITLI_LINUX_RUNNER) || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       actions: read
@@ -515,7 +515,7 @@ jobs:
   # No existing provider job runs in this mode. No caller/PR code or secrets enter it.
   qualification-producer:
     if: ${{ inputs.host_qualification }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.repository_owner == 'knitli' && vars.KNITLI_LINUX_RUNNER) || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -598,7 +598,7 @@ jobs:
   qualification-sealer:
     if: ${{ inputs.host_qualification }}
     needs: qualification-producer
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.repository_owner == 'knitli' && vars.KNITLI_LINUX_RUNNER) || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
       contents: read

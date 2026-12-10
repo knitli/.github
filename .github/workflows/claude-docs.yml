@@ -79,7 +79,7 @@ jobs:
   # either an issue or a pull request.
   sanitize:
     name: Scan agent inputs
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.repository_owner == 'knitli' && vars.KNITLI_LINUX_RUNNER) || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
       pull-requests: read
@@ -195,7 +195,7 @@ jobs:
         env:
           ISSUE_OR_PR_NUMBER: |-
             ${{ case(
-              github.event.pull_request != null, 
+              github.event.pull_request != null,
               github.event.pull_request.number,
               github.event_name == 'issue_comment',
               github.event.issue.number,
