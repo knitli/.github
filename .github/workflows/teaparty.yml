@@ -104,7 +104,7 @@ jobs:
     # to fix it makes no commit, so the extra run a bot-authored push
     # triggers is naturally a fast no-op rather than a loop.
     if: github.event.pull_request.draft != true
-    runs-on: ${{ (github.repository_owner == 'knitli' && contains('["knitli/knitli-site", "knitli/marque-dev", "knitli/lumfab"]', github.action_repository) && case(inputs.private-runner, '', 'ubicloud-standard-2')) || 'ubuntu-slim' }}
+    runs-on: ${{ (github.repository_owner == 'knitli' && contains('["knitli/knitli-site", "knitli/marque-dev", "knitli/lumfab"]', github.action_repository) && case(inputs.private-runner, 'ubicloud-standard-2', '') || 'ubuntu-slim' }}
     timeout-minutes: 10
     permissions:
       contents: write
