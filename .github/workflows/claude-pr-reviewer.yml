@@ -56,7 +56,7 @@ on:
         type: string
         default: 'medium'
       private-runner:
-        description: "Whether the caller is a private repository belonging to knitli"
+        description: 'If the caller requests a private runner (for knitli repos)'
         required: false
         type: boolean
         default: false
@@ -161,8 +161,8 @@ jobs:
     # submission cannot exhaust the provider in one burst. The freshness gate
     # below makes superseded queued events cheap no-ops.
     concurrency:
-      group: knitli-pr-reviewer-${{ github.repository }}
-      queue: max
+      group: knitli-pr-reviewer-${{ github.repository }}-${{ github.event.pull_request.number || github.run_id  }}
+      queue: single
     # Auto-review on PR events; on-demand review when a comment mentions the
     # review alias on a PR (issue_comment) or on a diff line (review comment).
     if: >-

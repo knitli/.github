@@ -36,6 +36,11 @@ on:
         required: false
         type: string
         default: ''
+      private-runner:
+        description: 'If the caller requests a private runner (for knitli repos)'
+        required: false
+        type: boolean
+        default: false
     secrets:
       KNITLI_AGENT_CLIENT_ID:
         description: 'Client ID for the knitli-agent GitHub App'
@@ -60,6 +65,7 @@ permissions:
 
 concurrency:
   group: claude-security-review-${{ github.event.pull_request.number || github.event.issue.number || github.run_id }}
+  queue: single
   cancel-in-progress: true
 
 jobs:
@@ -74,7 +80,7 @@ jobs:
   # ("@knitli-security") and from an issue labeled "security".
   sanitize:
     name: Scan agent inputs
-    runs-on: ${{ (github.repository_owner == 'knitli' && vars.KNITLI_LINUX_RUNNER) || 'ubuntu-latest' }}
+    runs-on: ${{ (github.repository_owner == 'knitli' && contains('["knitli/knitli-site", "knitli/marque-dev", "knitli/lumfab"]', github.action_repository) && case(inputs.private-runner, '', 'ubicloud-standard-2')) || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
       pull-requests: read
@@ -130,7 +136,7 @@ jobs:
     timeout-minutes: 45
     # Auto-review on PR events; on-demand review when a comment mentions the
     # security alias on a PR (issue_comment) or on a diff line (review comment).
-    runs-on: ${{ (github.repository_owner == 'knitli' && vars.KNITLI_LINUX_RUNNER) || 'ubuntu-latest' }}
+    runs-on: ${{ (github.repository_owner == 'knitli' && contains('["knitli/knitli-site", "knitli/marque-dev", "knitli/lumfab"]', github.action_repository) && case(inputs.private-runner, '', 'ubicloud-standard-2')) || 'ubuntu-latest' }}
     continue-on-error: true
     permissions:
       contents: read

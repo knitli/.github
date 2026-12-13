@@ -51,7 +51,7 @@ permissions:
 
 jobs:
   check-cla:
-    runs-on: ${{ (github.repository_owner == 'knitli' && vars.KNITLI_LINUX_RUNNER) || 'ubuntu-latest' }}
+    runs-on: ubuntu-slim
     outputs:
       is_knitli_repo: ${{ steps.check-repo.outputs.is_knitli_repo }}
       is_member: ${{ steps.check-membership.outputs.is_member }}
@@ -252,7 +252,7 @@ jobs:
   post-exempt-status:
     needs: check-cla
     if: needs.check-cla.outputs.is_knitli_repo == 'true' && needs.check-cla.outputs.should_run_cla == 'false'
-    runs-on: ${{ (github.repository_owner == 'knitli' && vars.KNITLI_LINUX_RUNNER) || 'ubuntu-latest' }}
+    runs-on: ubuntu-slim
     steps:
       # Add this NEW step BEFORE the comment step
       - name: Create Success Status Check
@@ -304,7 +304,7 @@ jobs:
     needs: check-cla
     # Make this condition MORE explicit and guard against non-PR issue_comment events
     if: needs.check-cla.outputs.is_knitli_repo == 'true' && needs.check-cla.outputs.should_run_cla == 'true' && (github.event_name != 'issue_comment' || github.event.issue.pull_request != null)
-    runs-on: ${{ (github.repository_owner == 'knitli' && vars.KNITLI_LINUX_RUNNER) || 'ubuntu-latest' }}
+    runs-on: ubuntu-slim
     permissions:
       issues: write
       actions: write

@@ -73,6 +73,11 @@ on:
         required: false
         type: boolean
         default: false
+      private-runner:
+        description: 'If the caller requests a private runner (for knitli repos)'
+        required: false
+        type: boolean
+        default: false
     secrets:
       KNITLI_AGENT_CLIENT_ID:
         description: 'Client ID for the knitli-agent GitHub App (optional; falls back to GITHUB_TOKEN)'
@@ -90,6 +95,7 @@ permissions:
 
 concurrency:
   group: teaparty-${{ github.event.pull_request.number || github.ref }}
+  queue: single
   cancel-in-progress: true
 
 jobs:
@@ -98,7 +104,7 @@ jobs:
     # to fix it makes no commit, so the extra run a bot-authored push
     # triggers is naturally a fast no-op rather than a loop.
     if: github.event.pull_request.draft != true
-    runs-on: ${{ (github.repository_owner == 'knitli' && vars.KNITLI_LINUX_RUNNER) || 'ubuntu-latest' }}
+    runs-on: ${{ (github.repository_owner == 'knitli' && contains('["knitli/knitli-site", "knitli/marque-dev", "knitli/lumfab"]', github.action_repository) && case(inputs.private-runner, '', 'ubicloud-standard-2')) || 'ubuntu-slim' }}
     timeout-minutes: 10
     permissions:
       contents: write
