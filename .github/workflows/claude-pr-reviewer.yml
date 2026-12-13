@@ -55,6 +55,11 @@ on:
         required: false
         type: string
         default: 'medium'
+      private-runner:
+        description: "Whether the caller is a private repository belonging to knitli"
+        required: false
+        type: boolean
+        default: false
     secrets:
       KNITLI_AGENT_CLIENT_ID:
         description: 'Client ID for the knitli-agent GitHub App'
@@ -90,7 +95,7 @@ jobs:
   sanitize:
     if: ${{ !inputs.host_qualification }}
     name: Scan agent inputs
-    runs-on: ${{ (github.repository_owner == 'knitli' && vars.KNITLI_LINUX_RUNNER) || 'ubuntu-latest' }}
+    runs-on: ${{ (github.repository_owner == 'knitli' && contains('["knitli/knitli-site", "knitli/marque-dev", "knitli/lumfab"]', github.action_repository) && case(inputs.private-runner, '', 'ubicloud-standard-2')) || 'ubuntu-slim' }}
     timeout-minutes: 10
     permissions:
       pull-requests: read
@@ -168,7 +173,7 @@ jobs:
           contains(github.event.comment.body, inputs.review_alias)) ||
         (github.event_name == 'pull_request_review_comment' &&
           contains(github.event.comment.body, inputs.review_alias)))
-    runs-on: ${{ (github.repository_owner == 'knitli' && vars.KNITLI_LINUX_RUNNER) || 'ubuntu-latest' }}
+    runs-on: ${{ (github.repository_owner == 'knitli' && contains('["knitli/knitli-site", "knitli/marque-dev", "knitli/lumfab", "knitli/marque-corpora"]', github.action_repository) && case(inputs.private-runner, '', 'ubicloud-standard-2')) || 'ubuntu-slim' }}
     permissions:
       contents: read
       pull-requests: write
@@ -463,7 +468,7 @@ jobs:
     name: Retain reviewer execution evidence
     needs: [sanitize, review]
     if: ${{ always() && !inputs.host_qualification }}
-    runs-on: ${{ (github.repository_owner == 'knitli' && vars.KNITLI_LINUX_RUNNER) || 'ubuntu-latest' }}
+    runs-on: ${{ (github.repository_owner == 'knitli' && contains('["knitli/knitli-site", "knitli/marque-dev", "knitli/lumfab"]', github.action_repository) && case(inputs.private-runner, '', 'ubicloud-standard-2')) || 'ubuntu-slim' }}
     timeout-minutes: 5
     permissions:
       actions: read
@@ -515,7 +520,7 @@ jobs:
   # No existing provider job runs in this mode. No caller/PR code or secrets enter it.
   qualification-producer:
     if: ${{ inputs.host_qualification }}
-    runs-on: ${{ (github.repository_owner == 'knitli' && vars.KNITLI_LINUX_RUNNER) || 'ubuntu-latest' }}
+    runs-on: ${{ (github.repository_owner == 'knitli' && contains('["knitli/knitli-site", "knitli/marque-dev", "knitli/lumfab"]', github.action_repository) && case(inputs.private-runner, '', 'ubicloud-standard-2')) || 'ubuntu-slim' }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -598,7 +603,7 @@ jobs:
   qualification-sealer:
     if: ${{ inputs.host_qualification }}
     needs: qualification-producer
-    runs-on: ${{ (github.repository_owner == 'knitli' && vars.KNITLI_LINUX_RUNNER) || 'ubuntu-latest' }}
+    runs-on: ${{ (github.repository_owner == 'knitli' && contains('["knitli/knitli-site", "knitli/marque-dev", "knitli/lumfab"]', github.action_repository) && case(inputs.private-runner, '', 'ubicloud-standard-2')) || 'ubuntu-slim' }}
     timeout-minutes: 10
     permissions:
       contents: read
