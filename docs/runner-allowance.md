@@ -1,7 +1,7 @@
 # Monthly runner switch
 
-[Runner allowance](../.github/workflows/runner-allowance.yml) checks at seven
-minutes past each hour UTC on `ubuntu-slim`. This public repository uses a
+[Runner allowance](../.github/workflows/runner-allowance.yml) checks at
+07 and 37 minutes past each hour UTC on `ubuntu-slim`. This public repository uses a
 standard GitHub runner independently of the switch. Manual runs always preview.
 Scheduled runs are off until explicitly enabled on the default branch.
 
@@ -10,7 +10,7 @@ At the first successful check of a new UTC month, use GitHub runners
 threshold. At or above it, switch to private runners (`true`). A true value
 updated this month stays in effect until next month, even if charges are
 revised down. This also honors a manual switch to private runners. A missed
-first run is retried by the next hourly check. Confirm the enterprise billing
+first run is retried by the next half-hour check. Confirm the enterprise billing
 cycle starts on the first before enabling this schedule.
 
 ## Configure privately
@@ -58,15 +58,15 @@ report counts as zero, which is normal at rollover.
 
 - Dispatch from `main` to preview. The public summary shows a proposed change
   or unchanged state without exposing the billing report.
-- Set **repository** variable `RUNNER_ALLOWANCE_MODE` to `dry-run` for hourly
-  previews, then `live` after validation. Only scheduled live runs can write.
+- Set **repository** variable `RUNNER_ALLOWANCE_MODE` to `dry-run` for previews
+  every 30 minutes, then `live` after validation. Only scheduled live runs can write.
 - For manual control, set the mode to `off`, wait for an active run to finish,
   then set the organization variable directly. To resume GitHub runners after
   forcing private runners this month, set the variable to `false` before
   resuming. The next check will still enforce the threshold.
 - Subscribe to workflow failures. Failed billing reads leave routing unchanged.
   A failed write confirmation requires checking the organization value.
-  The hourly interval, billing delays and queued jobs can exceed the buffer.
+  The 30-minute interval, billing delays and queued jobs can exceed the buffer.
   This switch is not a spending cap.
 
 Run tests locally with `node --test scripts/runner-allowance.test.mjs`.

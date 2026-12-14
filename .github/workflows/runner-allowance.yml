@@ -1,7 +1,7 @@
 name: Runner allowance
 on:
   schedule:
-    - cron: '7 * * * *'
+    - cron: '7,37 * * * *'
   workflow_dispatch:
 
 permissions:
