@@ -114,3 +114,44 @@ test('a same-value update must advance the timestamp into this month', async () 
   const { api } = fixture('true', last, 300);
   await assert.rejects(reconcile(env, (path, token) => api(path, token), now), /not confirmed/);
 });
+
+const runnerNames = [
+  ['Actions Linux', 'actions_linux'],
+  ['Actions Linux 4-core', 'actions_linux_4_core'],
+  ['Actions Linux 8-core', 'actions_linux_8_core'],
+  ['Actions Linux Advanced 2-core', 'actions_linux_2_core_advanced'],
+  ['Actions Linux Slim', 'actions_linux_slim'],
+  ['Actions Windows', 'actions_windows'],
+  ['Actions macOS 3-core', 'actions_macos'],
+];
+
+test('newline display names match summary IDs and labels with CRLF, blanks and duplicates', async () => {
+  const names = runnerNames.map(([name]) => name);
+  for (const separator of ['\r\n', '\n']) {
+    const COMPUTE_SKUS = ['', ...names, '  Actions Linux  ', ''].join(separator);
+    for (const [name, id] of runnerNames) {
+      for (const sku of [name, id]) {
+        const { api, report, writes } = fixture();
+        report.usageItems = [{ product: 'actions', sku, grossAmount: 295 }];
+        await reconcile({ ...env, COMPUTE_SKUS }, api, now);
+        assert.deepEqual(writes, ['true'], sku);
+      }
+    }
+  }
+});
+
+test('ignore storage and other products, and count duplicate names only once', async () => {
+  const { api, report, writes } = fixture('false', last, 150);
+  report.usageItems[0].sku = 'actions_linux';
+  report.usageItems.push({ product: 'Other', sku: 'Actions Linux', grossAmount: 500 });
+  await reconcile({ ...env, COMPUTE_SKUS: 'Actions Linux\nactions_linux' }, api, now);
+  assert.deepEqual(writes, []);
+});
+
+test('unrecognized runner usage cannot trigger a false monthly reset', async () => {
+  const { api, report, writes } = fixture('true', last, 1);
+  report.usageItems[0].sku = 'actions_linux_4_core_arm';
+  await assert.rejects(reconcile({ ...env, COMPUTE_SKUS: 'Actions Linux 4-core' }, api, now), /No configured SKU/);
+  await assert.rejects(reconcile({ ...env, COMPUTE_SKUS: ' \r\n ' }, api, now), /configuration/);
+  assert.deepEqual(writes, []);
+});

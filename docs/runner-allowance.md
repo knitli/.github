@@ -31,9 +31,25 @@ cycle starts on the first before enabling this schedule.
 4. Confirm the existing organization variable `PRIVATE_RUNNERS_ENABLED` has
    a literal value of `true` or `false`. The workflow updates only its value.
    Check for repository overrides that would hide the organization value.
-5. Set `RUNNER_COMPUTE_SKUS` in the environment to a JSON array of exact
-   `product/sku` strings from the enterprise report. Optionally set
+5. Set `RUNNER_COMPUTE_SKUS` in the environment, one Actions name or billing
+   ID per line. Blank lines and duplicates are ignored. For other products,
+   use `product/sku`, for example `sandbox/sandbox_memory`. The original JSON
+   array of qualified names also works. Optionally set
    `RUNNER_ALLOWANCE_THRESHOLD` in USD (default 295, maximum 300).
+
+For example, these lines select three runner types.
+
+```text
+Actions Linux
+Actions Linux Advanced 2-core
+Actions macOS 3-core
+```
+
+The [billing identifiers](https://docs.github.com/en/billing/reference/product-and-sku-names)
+are `actions_linux`, `actions_linux_2_core_advanced` and `actions_macos`.
+GitHub [groups standard 3-core and 4-core macOS together](https://docs.github.com/en/billing/reference/actions-runner-pricing).
+Use qualified identifiers from the report for additional names that differ
+from their IDs beyond case, spaces and hyphens.
 
 ## Validate the usage calculation
 
@@ -51,8 +67,10 @@ and memory. Exclude storage, self-hosted usage and free public standard runs.
 The [summary](https://docs.github.com/en/enterprise-cloud@latest/rest/billing/usage)
 can group free and eligible usage under one SKU. If that happens, leave live
 mode off until the calculation can separate those rows. Review new SKUs when
-adding runners or products. Unlisted SKUs do not count. A successful empty
-report counts as zero, which is normal at rollover.
+adding runners or products. If the report contains positive runner usage
+but no positive Actions row matches, the check fails without writing.
+Partial lists can still undercount. A successful empty report counts as
+zero, which is normal at rollover.
 
 ## Operate
 

@@ -17,12 +17,36 @@ async function github(path, token, value) {
   if (value === undefined) return response.json();
 }
 
+// GitHub's display names and summary IDs differ in more than punctuation.
+// https://docs.github.com/en/billing/reference/product-and-sku-names
+function skuId(value) {
+  const id = value.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (id === 'actions_linux_advanced_2_core') return 'actions_linux_2_core_advanced';
+  if (id === 'actions_macos_3_core' || id === 'actions_macos_4_core') return 'actions_macos';
+  return id;
+}
+
+function computeSkus(value) {
+  const text = value.trim();
+  const entries = text.startsWith('[') ? JSON.parse(text) : text.split('\n').filter(s => s.trim());
+  const keys = new Set();
+  for (const entry of entries) {
+    const parts = entry.split('/');
+    const id = skuId(parts.pop());
+    const product = parts.length ? parts[0].trim().toLowerCase() : 'actions';
+    if (parts.length > 1 || !product || !id || (!parts.length && !/^actions_[a-z0-9_]+$/.test(id))) {
+      throw new Error('Invalid compute SKU');
+    }
+    keys.add(product + '/' + id);
+  }
+  return keys;
+}
+
 export async function reconcile(env, api = github, now = new Date()) {
   const threshold = Number(env.THRESHOLD);
-  const skus = JSON.parse(env.COMPUTE_SKUS);
+  const skus = computeSkus(env.COMPUTE_SKUS);
   if (!env.ENTERPRISE || !env.BILLING_TOKEN || !env.ORG_TOKEN ||
-      !(threshold > 0 && threshold <= 300) || !Array.isArray(skus) ||
-      !skus.length || !skus.every(s => typeof s === 'string' && /^[^/]+\/.+$/.test(s))) {
+      !(threshold > 0 && threshold <= 300) || !skus.size) {
     throw new Error('Invalid allowance configuration');
   }
   const year = now.getUTCFullYear();
@@ -44,11 +68,25 @@ export async function reconcile(env, api = github, now = new Date()) {
     throw new Error('Invalid billing period or missing usage');
   }
   let total = 0;
+  let matched = false;
+  let hasRunnerUsage = false;
   for (const item of usageItems) {
     if (!item.product || !item.sku || !Number.isFinite(item.grossAmount) || item.grossAmount < 0) {
       throw new Error('Invalid billing item');
     }
-    if (skus.includes(item.product + '/' + item.sku)) total += item.grossAmount;
+    const product = item.product.toLowerCase();
+    const id = skuId(item.sku);
+    if (product === 'actions' && item.grossAmount > 0 &&
+        (item.unitType === 'minutes' || /^actions_(linux|macos|windows)(_|$)/.test(id))) {
+      hasRunnerUsage = true;
+    }
+    if (skus.has(product + '/' + id)) {
+      total += item.grossAmount;
+      if (product === 'actions' && item.grossAmount > 0) matched = true;
+    }
+  }
+  if (hasRunnerUsage && !matched) {
+    throw new Error('No configured SKU matched reported runner usage');
   }
   const target = String(latched || total >= threshold);
   // If the first report already exceeds the threshold, renew last month's timestamp.
