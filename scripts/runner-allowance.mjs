@@ -51,8 +51,11 @@ export async function reconcile(env, api = github, now = new Date()) {
     if (skus.includes(item.product + '/' + item.sku)) total += item.grossAmount;
   }
   const target = String(latched || total >= threshold);
-  if (target === current.value) return 'Runner selection unchanged.';
-  const change = 'PRIVATE_RUNNERS_ENABLED ' + current.value + ' → ' + target;
+  // If the first report already exceeds the threshold, renew last month's timestamp.
+  const renew = current.value === 'true' && !latched && target === 'true';
+  if (target === current.value && !renew) return 'Runner selection unchanged.';
+  const change = renew ? 'Renew private runners for this month.' :
+    'PRIVATE_RUNNERS_ENABLED ' + current.value + ' → ' + target;
   if (env.LIVE !== 'true') return 'Dry run: ' + change;
 
   const latest = await api(variable, env.ORG_TOKEN);
@@ -60,7 +63,10 @@ export async function reconcile(env, api = github, now = new Date()) {
     throw new Error('Variable changed during reconciliation');
   }
   await api(variable, env.ORG_TOKEN, target);
-  if ((await api(variable, env.ORG_TOKEN)).value !== target) throw new Error('Update not confirmed');
+  const confirmed = await api(variable, env.ORG_TOKEN);
+  if (confirmed.value !== target || !(Date.parse(confirmed.updated_at) >= start)) {
+    throw new Error('Update not confirmed');
+  }
   return change;
 }
 

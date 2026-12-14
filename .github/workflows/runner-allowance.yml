@@ -17,7 +17,7 @@ jobs:
       github.repository == 'knitli/.github' && github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
        vars.RUNNER_ALLOWANCE_MODE == 'dry-run' || vars.RUNNER_ALLOWANCE_MODE == 'live')
-    environment: runner-allowance
+    environment: billing
     runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
@@ -29,20 +29,27 @@ jobs:
           node-version: '24.21.0'
           package-manager-cache: false
       - run: node --test scripts/runner-allowance.test.mjs
+      - name: Check billing configuration
+        env:
+          ENTERPRISE: ${{ vars.RUNNER_ENTERPRISE }}
+          COMPUTE_SKUS: ${{ vars.RUNNER_COMPUTE_SKUS }}
+        run: |
+          : "${ENTERPRISE:?Set RUNNER_ENTERPRISE in the billing environment}"
+          : "${COMPUTE_SKUS:?Set RUNNER_COMPUTE_SKUS in the billing environment}"
       - name: Read enterprise billing
         id: billing
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
         with:
           enterprise: ${{ vars.RUNNER_ENTERPRISE }}
-          client-id: ${{ vars.RUNNER_BILLING_CLIENT_ID }}
-          private-key: ${{ secrets.RUNNER_BILLING_PRIVATE_KEY }}
+          client-id: ${{ vars.BILLING_CLIENT_ID }}
+          private-key: ${{ secrets.BILLING_SECRET }}
       - name: Access organization variables
         id: org
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
         with:
           owner: knitli
-          client-id: ${{ vars.RUNNER_ORG_CLIENT_ID }}
-          private-key: ${{ secrets.RUNNER_ORG_PRIVATE_KEY }}
+          client-id: ${{ vars.BILLING_CLIENT_ID }}
+          private-key: ${{ secrets.BILLING_SECRET }}
       - name: Reconcile PRIVATE_RUNNERS_ENABLED
         run: node scripts/runner-allowance.mjs
         env:

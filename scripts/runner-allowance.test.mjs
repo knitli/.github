@@ -99,3 +99,18 @@ test('a write without confirmation fails the run', async () => {
   const { api } = fixture();
   await assert.rejects(reconcile(env, (path, token) => api(path, token), now), /not confirmed/);
 });
+
+test('renew last month’s true setting once when the first report exceeds the threshold', async () => {
+  const { api, report, writes } = fixture('true', last, 300);
+  assert.match(await reconcile({ ...env, LIVE: 'false' }, api, now), /Dry run/);
+  assert.deepEqual(writes, []);
+  await reconcile(env, api, now);
+  report.usageItems[0].grossAmount = 290;
+  await reconcile(env, api, now);
+  assert.deepEqual(writes, ['true']);
+});
+
+test('a same-value update must advance the timestamp into this month', async () => {
+  const { api } = fixture('true', last, 300);
+  await assert.rejects(reconcile(env, (path, token) => api(path, token), now), /not confirmed/);
+});

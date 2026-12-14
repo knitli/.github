@@ -15,19 +15,19 @@ cycle starts on the first before enabling this schedule.
 
 ## Configure privately
 
-1. Create a GitHub environment named `runner-allowance` in `knitli/.github`.
-   Restrict deployments to the `main` branch only. Keep the two private keys
-   in this environment. Restrict changes to the workflow and its scripts to
-   trusted reviewers. This repository and its Actions logs are public.
-2. Install a dedicated GitHub App on the enterprise with **Enterprise billing**
-   read permission. Set environment variable `RUNNER_ENTERPRISE` to the slug,
-   `RUNNER_BILLING_CLIENT_ID` to the app client ID, and environment secret
-   `RUNNER_BILLING_PRIVATE_KEY` to its private key.
-3. Install a separate app on the Knitli organization with **Variables**
-   read permission for preview, upgraded to write before live use. Set
-   `RUNNER_ORG_CLIENT_ID` and environment secret `RUNNER_ORG_PRIVATE_KEY`.
-   Installation tokens inherit the app's permissions. Organization variable
-   write access covers other variables too. No personal token is needed.
+1. Use the `billing` environment in `knitli/.github`. Restrict deployments
+   to trusted branches and review changes to this workflow and its scripts.
+   The workflow only runs on `main`. This repository and its logs are public.
+2. Install one dedicated GitHub App on the enterprise with **Enterprise billing**
+   read permission and on the Knitli organization with **Variables** read
+   permission for preview, upgraded to write before live use. Each installation
+   issues a separate token. Organization variable write access covers other
+   variables too.
+3. Set environment variables `BILLING_CLIENT_ID` to the app client ID and
+   `RUNNER_ENTERPRISE` to the enterprise slug. Store the full PEM private key
+   in environment secret `BILLING_SECRET`. An OAuth client secret cannot sign
+   app tokens. The optional `BILLING_APP_URL` variable links to the app page
+   and is not needed for authentication.
 4. Confirm the existing organization variable `PRIVATE_RUNNERS_ENABLED` has
    a literal value of `true` or `false`. The workflow updates only its value.
    Check for repository overrides that would hide the organization value.
