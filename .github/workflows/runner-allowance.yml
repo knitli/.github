@@ -1,0 +1,54 @@
+name: Runner allowance
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runner-allowance
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    if: >-
+      github.repository == 'knitli/.github' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       vars.RUNNER_ALLOWANCE_MODE == 'dry-run' || vars.RUNNER_ALLOWANCE_MODE == 'live')
+    environment: runner-allowance
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.21.0'
+          package-manager-cache: false
+      - run: node --test scripts/runner-allowance.test.mjs
+      - name: Read enterprise billing
+        id: billing
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          enterprise: ${{ vars.RUNNER_ENTERPRISE }}
+          client-id: ${{ vars.RUNNER_BILLING_CLIENT_ID }}
+          private-key: ${{ secrets.RUNNER_BILLING_PRIVATE_KEY }}
+      - name: Access organization variables
+        id: org
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          owner: knitli
+          client-id: ${{ vars.RUNNER_ORG_CLIENT_ID }}
+          private-key: ${{ secrets.RUNNER_ORG_PRIVATE_KEY }}
+      - name: Reconcile PRIVATE_RUNNERS_ENABLED
+        run: node scripts/runner-allowance.mjs
+        env:
+          LIVE: ${{ github.event_name == 'schedule' && vars.RUNNER_ALLOWANCE_MODE == 'live' }}
+          ENTERPRISE: ${{ vars.RUNNER_ENTERPRISE }}
+          BILLING_TOKEN: ${{ steps.billing.outputs.token }}
+          ORG_TOKEN: ${{ steps.org.outputs.token }}
+          COMPUTE_SKUS: ${{ vars.RUNNER_COMPUTE_SKUS }}
+          THRESHOLD: ${{ vars.RUNNER_ALLOWANCE_THRESHOLD || '295' }}
