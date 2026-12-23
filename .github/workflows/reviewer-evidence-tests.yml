@@ -3,12 +3,14 @@ on:
   pull_request:
     paths:
       - scripts/reviewer-*.mjs
+      - .github/workflows/claude-pr-reviewer.yml
       - docs/reviewer-input-snapshots.md
       - .github/workflows/reviewer-evidence-tests.yml
   push:
     branches: [main]
     paths:
       - scripts/reviewer-*.mjs
+      - .github/workflows/claude-pr-reviewer.yml
       - .github/workflows/reviewer-evidence-tests.yml
 permissions:
   contents: read

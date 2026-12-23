@@ -208,6 +208,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
         run: |
           set -euo pipefail
+          echo "started=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"${GITHUB_OUTPUT}"
           live_head="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '.head.sha')"
 
           current=true
@@ -348,7 +349,9 @@ jobs:
         if: >-
           steps.freshness.outputs.current == 'true' &&
           steps.anthropic-probe.outputs.available == 'true'
-        uses: anthropics/claude-code-action@f1bd27ca5b54584506e40e17884d90bdaaa1a9b3
+        # The client this installs must support the model above. An older one is
+        # refused by the API; scripts/reviewer-model-support.test.mjs checks the pair.
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298, Claude Code 2.1.345
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
         # Keep failure visible in the Runs API; job-level tolerance is nonblocking.
@@ -375,8 +378,11 @@ jobs:
             code-review@claude-plugins-official
             pr-review-toolkit@claude-plugins-official
             github@claude-plugins-official
+          # Do not start this with `/code-review`. Claude Code has its own command of
+          # that name, which reviews apart from this conversation and posts nothing.
           prompt: |
-            /code-review REPO: ${{ github.repository }} PR_NUMBER: ${{ github.event.pull_request.number }}
+            REPO: ${{ github.repository }}
+            PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
 
             You are **Knitli Agent · PR Reviewer**, the Knitli organization's
             reactive review persona. You are distinct from human reviewers.
@@ -410,6 +416,48 @@ jobs:
 
             If the diff is empty or you cannot read it, say so in the summary
             comment and stop.
+
+      # The action hides Claude's output, so every refusal by the API looks the
+      # same: `is_error:true`. This prints that one message and nothing else. A
+      # result that is not an API error may quote the repository, so it is not shown.
+      - name: Say why the review failed
+        if: ${{ always() && steps.claude-review.outcome == 'failure' }}
+        shell: bash
+        env:
+          EXECUTION_FILE: ${{ steps.claude-review.outputs.execution_file }}
+        run: |
+          set -euo pipefail
+          file="${EXECUTION_FILE:-${RUNNER_TEMP}/claude-execution-output.json}"
+          reason=''
+          if [ -f "${file}" ]; then
+            reason="$(jq -r '
+              [.[]? | select(.type == "result" and .is_error == true) | .result // empty | strings]
+              | last // empty
+              | select(startswith("API Error"))
+              | gsub("[[:cntrl:]]+"; " ") | .[0:400]
+            ' "${file}" 2>/dev/null || true)"
+          fi
+          reason="${reason:-Claude stopped without an API error. See the review step above.}"
+          echo "::error title=Claude review did not run::${reason//%/%25}"
+          printf '### Claude review did not run\n\n%s\n' "${reason}" >>"${GITHUB_STEP_SUMMARY}"
+
+      # A run can finish cleanly and still post nothing, which looks like a review
+      # that found no problems. The summary comment is the proof that one happened.
+      - name: Check that the review was posted
+        if: ${{ steps.claude-review.outcome == 'success' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+          STARTED: ${{ steps.freshness.outputs.started }}
+        run: |
+          set -euo pipefail
+          posted="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments?since=${STARTED}&per_page=100" \
+            --jq '.[] | select(.user.login == "knitli-agent[bot]" and (.body | contains("Knitli Agent · PR Reviewer"))) | .id' | wc -l)"
+          if [ "${posted}" -eq 0 ]; then
+            echo '::error title=Claude review was not posted::Claude finished without an error but left no summary comment on this pull request.'
+            exit 1
+          fi
 
       # A rejected credential is a real configuration defect and stays a hard
       # failure. A provider-side availability problem (quota exhaustion,
