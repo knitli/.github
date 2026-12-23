@@ -45,13 +45,16 @@ test('the pair that failed from 2026-12-13 to 2026-12-23 is refused', () => {
   assert.equal(reviewerPair(broken).supported, false);
 });
 
+function script(name) {
+  const step = source.split(`      - name: ${name}\n`)[1].split(/\n      (?:#|- name:)/)[0];
+  return step.split('        run: |\n')[1].replace(/^ {10}/gm, '');
+}
+
 function explain(messages) {
-  const step = source.split('      - name: Say why the review failed\n')[1].split(/\n      (?:#|- name:)/)[0];
-  const script = step.split('        run: |\n')[1].replace(/^ {10}/gm, '');
   const temp = mkdtempSync(join(tmpdir(), 'reviewer-reason-'));
   try {
     if (messages !== undefined) writeFileSync(join(temp, 'claude-execution-output.json'), messages);
-    const run = spawnSync('bash', ['-c', script], { encoding: 'utf8', env: { PATH: process.env.PATH, RUNNER_TEMP: temp, EXECUTION_FILE: '', GITHUB_STEP_SUMMARY: join(temp, 'summary') } });
+    const run = spawnSync('bash', ['-c', script('Say why the review failed')], { encoding: 'utf8', env: { PATH: process.env.PATH, RUNNER_TEMP: temp, EXECUTION_FILE: '', GITHUB_STEP_SUMMARY: join(temp, 'summary') } });
     assert.equal(run.status, 0, run.stderr);
     return { log: run.stdout, summary: readFileSync(join(temp, 'summary'), 'utf8') };
   } finally { rmSync(temp, { recursive: true, force: true }); }
@@ -71,4 +74,29 @@ test('any other output stays hidden', () => {
     assert.doesNotMatch(log + summary, /private/);
     assert.match(log, /Claude stopped without an API error/);
   }
+});
+
+test('the prompt is a conversation, not a slash command', () => {
+  const prompt = source.split('          prompt: |\n')[1];
+  assert.doesNotMatch(prompt.trimStart(), /^\//);
+});
+
+function posted(comments) {
+  const temp = mkdtempSync(join(tmpdir(), 'reviewer-posted-'));
+  try {
+    // A stand-in for `gh api … --jq FILTER` that runs the workflow's own filter.
+    writeFileSync(join(temp, 'gh'), '#!/bin/bash\nprintf "%s" "$COMMENTS" | jq "${@: -1}"\n', { mode: 0o700 });
+    return spawnSync('bash', ['-c', script('Check that the review was posted')], { encoding: 'utf8', env: { PATH: `${temp}:${process.env.PATH}`, COMMENTS: JSON.stringify(comments), GITHUB_REPOSITORY: 'knitli/example', PR_NUMBER: '7', STARTED: '2026-12-23T18:00:00Z' } });
+  } finally { rmSync(temp, { recursive: true, force: true }); }
+}
+const comment = (login, body) => ({ id: 1, user: { login }, body });
+
+test('a review that posts no summary fails', () => {
+  const others = [comment('someone', '## 🧶 Knitli Agent · PR Reviewer'), comment('knitli-agent[bot]', 'Another agent reply')];
+  for (const comments of [[], others]) {
+    const run = posted(comments);
+    assert.equal(run.status, 1);
+    assert.match(run.stdout, /^::error title=Claude review was not posted::/);
+  }
+  assert.equal(posted([...others, comment('knitli-agent[bot]', '## 🧶 Knitli Agent · PR Reviewer\n\nLooks good.')]).status, 0);
 });
